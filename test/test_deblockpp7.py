@@ -113,15 +113,22 @@ def main():
           "block borders are smoothed (%.2f -> %.2f)" % (border_energy(inp), border_energy(out)))
 
     # 3. The SIMD code paths must match the C code path (exactly for integer
-    #    samples, closely for float samples). On arm64 builds opt=0/2/3 all
-    #    select the NEON code path.
+    #    samples, closely for float samples). On arm64 builds opt=0/2/3/4 all
+    #    select the NEON code path; opt=4 (AVX2) only where the CPU has AVX2.
+    levels = [2, 3]
+    try:
+        pp7(blocky_clip(vs.YUV420P8), opt=4)
+        levels.append(4)
+    except vs.Error:
+        pass
+    print("SIMD levels checked: %s" % levels)
     for fmt in [vs.YUV420P8, vs.YUV444P10, vs.GRAY16, vs.GRAYS]:
         src = blocky_clip(fmt)
         f = core.get_video_format(fmt)
         tol = 1e-5 if f.sample_type == vs.FLOAT else 0
         for mode in range(3):
             ref = to_arrays(pp7(src, qp=6, mode=mode, opt=1))
-            for opt in (2, 3):
+            for opt in levels:
                 diff = max_diff(to_arrays(pp7(src, qp=6, mode=mode, opt=opt)), ref)
                 check(diff <= tol, "%s mode=%d opt=%d matches the C code (max diff %g)" % (f.name, mode, opt, diff))
         diff = max_diff(to_arrays(pp7(src, qp=6, opt=0)), to_arrays(pp7(src, qp=6, opt=1)))
@@ -174,7 +181,7 @@ def main():
     expect_error(lambda: pp7(src, qp=0.5), "qp below 1.0 is rejected")
     expect_error(lambda: pp7(src, qp=64), "qp above 63.0 is rejected")
     expect_error(lambda: pp7(src, mode=3), "mode=3 is rejected")
-    expect_error(lambda: pp7(src, opt=4), "opt=4 is rejected")
+    expect_error(lambda: pp7(src, opt=5), "opt=5 is rejected")
     expect_error(lambda: pp7(src, planes=[3]), "plane index out of range is rejected")
     expect_error(lambda: pp7(src, planes=[0, 0]), "duplicate plane is rejected")
     expect_error(lambda: pp7(core.std.BlankClip(format=vs.GRAYH)), "16 bit float input is rejected")

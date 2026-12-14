@@ -4,6 +4,8 @@
 #endif
 
 #include "DeblockPP7.hpp"
+#include "pp7_ops_x86.hpp"
+#include "pp7_lanes.hpp"
 
 template<typename T>
 static inline void dctA(const T * srcp, T * dstp, const int stride) noexcept;
@@ -93,6 +95,11 @@ static inline void dctB(const T1 * srcp, T1 * dstp) noexcept {
 
 template<typename T>
 void pp7Filter_sse4(const VSFrame * src, VSFrame * dst, const DeblockPP7Data * const VS_RESTRICT d, int * VS_RESTRICT buffer, const VSAPI * vsapi) noexcept {
+    // integer input: one pixel per lane (same result); the per-pixel code below remains for very large thresholds
+    if (pp7LanesFit(d)) {
+        pp7FilterLanes<OpsSse41, T>(src, dst, d, buffer, vsapi);
+        return;
+    }
     for (int plane = 0; plane < d->vi->format.numPlanes; plane++) {
         if (d->process[plane]) {
             const int width = vsapi->getFrameWidth(src, plane);

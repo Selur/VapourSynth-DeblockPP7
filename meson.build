@@ -1,7 +1,7 @@
 project('DeblockPP7', 'cpp',
   default_options : ['buildtype=release', 'b_ndebug=if-release', 'cpp_std=c++14'],
   meson_version : '>=0.64.0',
-  version : '5.1.1'
+  version : '5.2.0'
 )
 
 sources = [
@@ -48,6 +48,12 @@ if host_machine.cpu_family().startswith('x86')
   libs += static_library('sse4', 'DeblockPP7/DeblockPP7_SSE4.cpp',
     dependencies : vapoursynth_dep,
     cpp_args : gcc_syntax ? ['-msse4.1'] : [],
+    gnu_symbol_visibility : 'hidden'
+  )
+  # AVX2: the integer lane kernel with 8 lanes, selected at runtime (or with opt=4).
+  libs += static_library('avx2', 'DeblockPP7/DeblockPP7_AVX2.cpp',
+    dependencies : vapoursynth_dep,
+    cpp_args : gcc_syntax ? ['-mavx2'] : ['/arch:AVX2'],
     gnu_symbol_visibility : 'hidden'
   )
 elif host_machine.cpu_family() == 'aarch64'

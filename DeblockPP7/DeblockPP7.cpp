@@ -25,6 +25,7 @@
 #ifdef VS_TARGET_CPU_X86
 template<typename T> extern void pp7Filter_sse2(const VSFrame *, VSFrame *, const DeblockPP7Data * const VS_RESTRICT, int * VS_RESTRICT, const VSAPI *) noexcept;
 template<typename T> extern void pp7Filter_sse4(const VSFrame *, VSFrame *, const DeblockPP7Data * const VS_RESTRICT, int * VS_RESTRICT, const VSAPI *) noexcept;
+template<typename T> extern void pp7Filter_avx2(const VSFrame *, VSFrame *, const DeblockPP7Data * const VS_RESTRICT, int * VS_RESTRICT, const VSAPI *) noexcept;
 #endif
 #ifdef VS_TARGET_CPU_ARM_NEON
 template<typename T> extern void pp7Filter_neon(const VSFrame *, VSFrame *, const DeblockPP7Data * const VS_RESTRICT, int * VS_RESTRICT, const VSAPI *) noexcept;
@@ -262,7 +263,9 @@ static void selectFunctions(const unsigned opt, DeblockPP7Data * d) noexcept {
         d->pp7Filter = pp7Filter_c<uint8_t>;
 
 #ifdef VS_TARGET_CPU_X86
-        if ((opt == 0 && iset >= 5) || opt == 3)
+        if ((opt == 0 && iset >= 8) || opt == 4)
+            d->pp7Filter = pp7Filter_avx2<uint8_t>;
+        else if ((opt == 0 && iset >= 5) || opt == 3)
             d->pp7Filter = pp7Filter_sse4<uint8_t>;
         else if ((opt == 0 && iset >= 2) || opt == 2)
             d->pp7Filter = pp7Filter_sse2<uint8_t>;
@@ -275,7 +278,9 @@ static void selectFunctions(const unsigned opt, DeblockPP7Data * d) noexcept {
         d->pp7Filter = pp7Filter_c<uint16_t>;
 
 #ifdef VS_TARGET_CPU_X86
-        if ((opt == 0 && iset >= 5) || opt == 3)
+        if ((opt == 0 && iset >= 8) || opt == 4)
+            d->pp7Filter = pp7Filter_avx2<uint16_t>;
+        else if ((opt == 0 && iset >= 5) || opt == 3)
             d->pp7Filter = pp7Filter_sse4<uint16_t>;
         else if ((opt == 0 && iset >= 2) || opt == 2)
             d->pp7Filter = pp7Filter_sse2<uint16_t>;
@@ -288,7 +293,7 @@ static void selectFunctions(const unsigned opt, DeblockPP7Data * d) noexcept {
         d->pp7Filter = pp7Filter_c<float>;
 
 #ifdef VS_TARGET_CPU_X86
-        if ((opt == 0 && iset >= 5) || opt == 3)
+        if ((opt == 0 && iset >= 5) || opt == 3 || opt == 4)
             d->pp7Filter = pp7Filter_sse4<float>;
         else if ((opt == 0 && iset >= 2) || opt == 2)
             d->pp7Filter = pp7Filter_sse2<float>;
@@ -397,8 +402,12 @@ static void VS_CC pp7Create(const VSMap *in, VSMap *out, void *userData, VSCore 
         if (d->mode < 0 || d->mode > 2)
             throw std::string{ "mode must be 0, 1 or 2" };
 
-        if (opt < 0 || opt > 3)
-            throw std::string{ "opt must be 0, 1, 2 or 3" };
+        if (opt < 0 || opt > 4)
+            throw std::string{ "opt must be 0, 1, 2, 3 or 4" };
+#ifdef VS_TARGET_CPU_X86
+        if (opt == 4 && instrset_detect() < 8)
+            throw std::string{ "opt=4 needs a CPU with AVX2" };
+#endif
 
         if (padWidth || padHeight) {
             VSMap * args = vsapi->createMap();
@@ -479,7 +488,7 @@ static void VS_CC pp7Create(const VSMap *in, VSMap *out, void *userData, VSCore 
 // Init
 
 VS_EXTERNAL_API(void) VapourSynthPluginInit2(VSPlugin *plugin, const VSPLUGINAPI *vspapi) {
-    vspapi->configPlugin("com.holywu.pp7", "pp7", "Postprocess 7 from MPlayer", VS_MAKE_VERSION(5, 1), VAPOURSYNTH_API_VERSION, 0, plugin);
+    vspapi->configPlugin("com.holywu.pp7", "pp7", "Postprocess 7 from MPlayer", VS_MAKE_VERSION(5, 2), VAPOURSYNTH_API_VERSION, 0, plugin);
     vspapi->registerFunction("DeblockPP7",
                              "clip:vnode;"
                              "qp:float:opt;"

@@ -25,8 +25,9 @@ Usage
   * 1 = use c
   * 2 = use sse2
   * 3 = use sse4.1
+  * 4 = use avx2 (error on a CPU without AVX2)
 
-  The SSE code paths only exist in x86/x86_64 builds. arm64 builds (e.g. macOS on Apple Silicon) use a NEON code path instead, for every value except 1.
+  The SSE/AVX2 code paths only exist in x86/x86_64 builds; auto detect picks AVX2, then SSE4.1, then SSE2. For 8-16 bit input they process one output pixel per vector lane and give exactly the output of the C code; float input keeps its own SSE code. arm64 builds (e.g. macOS on Apple Silicon) use a NEON code path instead, for every value except 1.
 
 * planes: A list of the planes to process. By default all planes are processed.
 
